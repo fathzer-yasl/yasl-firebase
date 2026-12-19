@@ -1,4 +1,7 @@
 {
+  "startupSlow": "Le chargement est plus long que prévu…",
+  "startupFailed": "L’application n’a pas pu démarrer.",
+  "retry": "Réessayer",
   "signIn": "Se connecter",
   "signInGoogle": "Se connecter avec Google",
   "signInFailed": "Échec de la connexion : ",

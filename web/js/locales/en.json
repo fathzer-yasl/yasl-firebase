@@ -1,4 +1,7 @@
 {
+  "startupSlow": "Loading is taking longer than expected…",
+  "startupFailed": "The application could not start.",
+  "retry": "Retry",
   "signIn": "Sign in",
   "signInGoogle": "Sign in with Google",
   "signInFailed": "Sign-in failed: ",

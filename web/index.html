@@ -35,6 +35,12 @@
     <div id="auth-section">
       <button id="sign-in-btn" class="text-btn" data-i18n="signIn">Sign in</button>
     </div>
+    <!-- Shown when the database is slow or fails to load -->
+    <div id="startup-error" role="alert" style="display:none;">
+      <p id="startup-error-message"></p>
+      <p id="startup-error-detail"></p>
+      <button id="startup-retry-btn" class="text-btn" type="button" data-i18n="retry">Retry</button>
+    </div>
     <!-- Settings modal dialog -->
     <div id="settings-modal" class="settings-modal" style="display:none;">
       <div class="settings-modal-content">

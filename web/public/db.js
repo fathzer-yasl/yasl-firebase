@@ -11,8 +11,11 @@
       }
       const s = document.createElement('script');
       s.src = src;
+      // Injected scripts run in arrival order by default, but the Firebase modules
+      // fail if they run before firebase-app: keep the insertion order.
+      s.async = false;
       s.onload = resolve;
-      s.onerror = reject;
+      s.onerror = () => reject(new Error(`Unable to load ${src}`));
       document.head.appendChild(s);
     });
   }
@@ -227,8 +230,7 @@
   // Expose the promise globally so consumers can await it
   // Awaiting window.dbReady guarantees that window.db is initialized and ready for use.
   window.dbReady = (async () => {
-    await firebaseConfigPromise;
-    await Promise.all(firebaseScriptPromises);
+    await Promise.all([firebaseConfigPromise, ...firebaseScriptPromises]);
     await waitForFirestore();
     const dbInstance = new FireDB();
     window.db = dbInstance;
