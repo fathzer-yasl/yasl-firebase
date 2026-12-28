@@ -58,5 +58,8 @@
   "confirmDeleteItem": "Delete this item?",
   "confirmDeleteList": "Are you sure you want to delete the list \"{name}\"? This cannot be undone.",
   "confirmLeaveList": "Are you sure you want to leave the list \"{name}\"? An administrator will have to add you back.",
-  "confirmLastAdmin": "You are the last administrator of this list. Removing yourself will delete the list."
+  "confirmLastAdmin": "You are the last administrator of this list. Removing yourself will delete the list.",
+  "conflictItemGone": "This item was deleted or renamed in the meantime.",
+  "conflictItemRenamed": "This item was renamed in the meantime.",
+  "saveFailed": "The change could not be saved. Check your connection."
 }

@@ -58,5 +58,8 @@
   "confirmDeleteItem": "Supprimer cet article ?",
   "confirmDeleteList": "Voulez-vous vraiment supprimer la liste « {name} » ? Cette action est irréversible.",
   "confirmLeaveList": "Voulez-vous vraiment quitter la liste « {name} » ? Un administrateur devra vous réinviter.",
-  "confirmLastAdmin": "Vous êtes le dernier administrateur de cette liste. Vous retirer entraînera sa suppression."
+  "confirmLastAdmin": "Vous êtes le dernier administrateur de cette liste. Vous retirer entraînera sa suppression.",
+  "conflictItemGone": "Cet article a été supprimé ou renommé entre-temps.",
+  "conflictItemRenamed": "Cet article a été renommé entre-temps.",
+  "saveFailed": "La modification n’a pas pu être enregistrée. Vérifiez votre connexion."
 }

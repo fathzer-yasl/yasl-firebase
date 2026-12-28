@@ -1,21 +1,15 @@
 import { AppState } from "./app-state.js";
 import { openEditListDialog } from './edit-list-dialog.js';
 import { openEditItemDialog } from './edit-item-dialog.js';
+import { addItem, setChecked, setUrgent, renameItem, removeItem } from './item-ops.js';
 import { getItemEditMode, ITEM_EDIT_MODE_EVENT } from './settings.js';
 import { addLongPressListener } from './utils.js';
 import { t } from './i18n.js';
 
-let currentList = null;
+let currentListId = null;
 let unsubscribeSnapshot = null;
 let checkedGroupCollapsed = false;
 let lastRenderedList = null;
-
-// Helper to update the list in a transaction
-async function updateListWith(updater) {
-  const newList = updater(currentList.list);
-  currentList.list = newList;
-  await window.db.updateList(currentList);
-}
 
 /**
  * Sets up the items panel and its functionality.
@@ -37,6 +31,7 @@ export function setupItems(appState) {
       unsubscribeSnapshot();
       unsubscribeSnapshot = null;
     }
+    currentListId = null;
     if (!listId) {
       mainListView.style.display = 'none'; // Hide the whole items panel
       editBtn.style.display = 'none';
@@ -44,23 +39,25 @@ export function setupItems(appState) {
     }
     mainListView.style.display = ''; // Show the whole items panel
     window.db.getList(listId).then(x => {
-      unsubscribeSnapshot = x.onSnapshot(doc => {
-          const data = doc;
-          // Set the app title to the list name if available
-          if (appTitleElem) {
-            appTitleElem.textContent = (data?.name) ? data.name : 'YASL';
-          }
-          if (data && Array.isArray(data.list)) {
-            editBtn.style.display = '';
-            editBtn.onclick = () => openEditListDialog(data, appState);
-            renderList(data.list, data.urgentEnabled !== false);
-          } else if (stringListElem) {
-            stringListElem.innerHTML = '';
-          }
-        });
-        currentList = x;
+      // Another list may have been selected while this one was loading
+      if (appState.listId !== listId) return;
+      unsubscribeSnapshot?.();
+      currentListId = listId;
+      unsubscribeSnapshot = x.onSnapshot(data => {
+        // Set the app title to the list name if available
+        if (appTitleElem) {
+          appTitleElem.textContent = (data?.name) ? data.name : 'YASL';
+        }
+        if (data && Array.isArray(data.list)) {
+          editBtn.style.display = '';
+          editBtn.onclick = () => openEditListDialog(data, appState);
+          renderList(data.list, data.urgentEnabled !== false);
+        } else if (stringListElem) {
+          stringListElem.innerHTML = '';
+        }
       });
     });
+  });
 
   // Re-render when the item edit mode changes in settings
   window.addEventListener(ITEM_EDIT_MODE_EVENT, () => {
@@ -84,13 +81,29 @@ export function setupItems(appState) {
     addItemForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const newStr = addItemInput.value.trim();
-      if (!newStr || !currentList) return;
-      await updateListWith((currentList) => {
-        const newItem = { name: newStr, checked: false, urgent: false };
-        return [...currentList, newItem];
-      });
+      if (!newStr || !currentListId) return;
+      // Clear immediately, so that the next item can be typed while this one is saved
       addItemInput.value = '';
+      const saved = await applyChange(currentListId, addItem(newStr));
+      if (!saved && !addItemInput.value) addItemInput.value = newStr;
     });
+  }
+
+  // Saves a change of the items, and tells the user when it can't be done
+  async function applyChange(listId, change) {
+    let message;
+    try {
+      const conflict = await window.db.changeItems(listId, change);
+      if (!conflict) return true;
+      message = t(conflict);
+    } catch (error) {
+      console.error(error);
+      message = t('saveFailed');
+    }
+    // Nothing was written: restore the display (a checkbox may have changed)
+    if (lastRenderedList) renderList(lastRenderedList.items, lastRenderedList.urgentAllowed);
+    alert(message);
+    return false;
   }
 
   // Render the list of items (restored original interactive version)
@@ -147,7 +160,9 @@ export function setupItems(appState) {
   }
 
   function renderListItem(item, parentElem, items, urgentAllowed) {
-    const idx = item._idx;
+    // The item as the user sees it, and the list it belongs to
+    const ref = { id: item.id, name: item.name, index: item._idx };
+    const listId = currentListId;
     const li = document.createElement('li');
     li.style.display = 'flex';
     li.style.alignItems = 'center';
@@ -159,17 +174,7 @@ export function setupItems(appState) {
     checkbox.checked = !!item.checked;
     checkbox.style.marginRight = '0.5em';
     checkbox.onclick = async () => {
-      await updateListWith((currentList) =>
-        currentList.map((it, i) => {
-          if (i !== idx) return it;
-          const newChecked = !it.checked;
-          return {
-            ...it,
-            checked: newChecked,
-            urgent: newChecked ? false : it.urgent // if checked, urgent is false
-          };
-        })
-      );
+      await applyChange(listId, setChecked(ref, checkbox.checked));
     };
     li.appendChild(checkbox);
 
@@ -187,11 +192,7 @@ export function setupItems(appState) {
       flashBtn.style.padding = '0 0.25em';
       flashBtn.innerHTML = `<span class="flash-icon ${item.urgent ? 'urgent' : 'not-urgent'}"></span>`;
       flashBtn.onclick = async () => {
-        await updateListWith((currentList) =>
-          currentList.map((it, i) =>
-            i === idx ? { ...it, urgent: !it.urgent, checked: false } : it
-          )
-        );
+        await applyChange(listId, setUrgent(ref, !item.urgent));
       };
     }
 
@@ -199,14 +200,10 @@ export function setupItems(appState) {
     const openEditor = () => {
       openEditItemDialog(item.name, {
         onRename: async (newName) => {
-          await updateListWith((currentList) =>
-            currentList.map((it, i) => i === idx ? { ...it, name: newName } : it)
-          );
+          await applyChange(listId, renameItem(ref, newName));
         },
         onDelete: async () => {
-          await updateListWith((currentList) =>
-            currentList.filter((_, i) => i !== idx)
-          );
+          await applyChange(listId, removeItem(ref));
         }
       });
     };

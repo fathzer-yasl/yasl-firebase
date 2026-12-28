@@ -159,6 +159,52 @@
     }
 
     /**
+     * Modifies the items of a list in a transaction, so that concurrent
+     * modifications are not lost. Fails when offline.
+     * @param {string} id - The list ID
+     * @param {(items: Object[]) => {items?: Object[], conflict?: string}} change -
+     *   Receives the stored items. May be called several times (see item-ops.js).
+     * @returns {Promise<string|undefined>} The conflict reported by change, if any
+     */
+    async changeItems(id, change) {
+      const docRef = this.#firestore.collection(FireDB.#LISTS_COLLECTION).doc(id);
+      return this.#firestore.runTransaction(async transaction => {
+        const doc = await transaction.get(docRef);
+        if (!doc.exists) return undefined;
+        const { items, conflict } = change(doc.data().list || []);
+        if (items) transaction.update(docRef, { list: items });
+        return conflict;
+      });
+    }
+
+    /**
+     * Adds emails to the users and/or guests of a list, keeping concurrent changes.
+     * @param {string} id - The list ID
+     * @param {{users?: string[], guests?: string[]}} members - The emails to add
+     * @returns {Promise<void>}
+     */
+    async addMembers(id, members) {
+      await this.#updateMembers(id, members, firebase.firestore.FieldValue.arrayUnion);
+    }
+
+    /**
+     * Removes emails from the users and/or guests of a list, keeping concurrent changes.
+     * @param {string} id - The list ID
+     * @param {{users?: string[], guests?: string[]}} members - The emails to remove
+     * @returns {Promise<void>}
+     */
+    async removeMembers(id, members) {
+      await this.#updateMembers(id, members, firebase.firestore.FieldValue.arrayRemove);
+    }
+
+    async #updateMembers(id, members, operation) {
+      const fields = Object.fromEntries(
+        Object.entries(members).map(([field, emails]) => [field, operation(...emails)])
+      );
+      await this.#firestore.collection(FireDB.#LISTS_COLLECTION).doc(id).update(fields);
+    }
+
+    /**
      * Deletes a list by its ID.
      * @param {string} id - The list ID
      * @returns {Promise<void>}
