@@ -137,11 +137,11 @@ export function openEditListDialog(list, appState) {
     if (action === 'promote') {
       // Promotion to administrator only removes the user from the guests array
       data.guests = data.guests.filter(g => g !== email);
-      await update({ guests: data.guests });
+      await window.db.removeMembers(data.id, { guests: [email] });
     } else {
       data.users = data.users.filter(u => u !== email);
       data.guests = data.guests.filter(g => g !== email);
-      await update({ users: data.users, guests: data.guests });
+      await window.db.removeMembers(data.id, { users: [email], guests: [email] });
     }
     renderAdmins();
     renderGuests();
@@ -161,7 +161,7 @@ export function openEditListDialog(list, appState) {
     } else {
       // Losing the administrator role closes the dialog
       data.guests = [...data.guests, me];
-      update({ guests: data.guests }).then(close);
+      window.db.addMembers(data.id, { guests: [me] }).then(close);
     }
   }
   function renderGuests() {
@@ -205,7 +205,7 @@ export function openEditListDialog(list, appState) {
       if (!email || data.users.includes(email)) return;
       data.users = [...data.users, email];
       data.guests = [...data.guests, email];
-      await update({ users: data.users, guests: data.guests });
+      await window.db.addMembers(data.id, { users: [email], guests: [email] });
       renderAdmins();
       renderGuests();
     };
@@ -258,9 +258,7 @@ export function openEditListDialog(list, appState) {
         t('confirmLeaveList', { name: data.name || data.id }),
         t('leave'),
         async () => {
-          data.users = data.users.filter(u => u !== me);
-          data.guests = data.guests.filter(g => g !== me);
-          await update({ users: data.users, guests: data.guests });
+          await window.db.removeMembers(data.id, { users: [me], guests: [me] });
           close();
           appState.setListId(null);
         }
