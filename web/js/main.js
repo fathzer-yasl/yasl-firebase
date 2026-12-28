@@ -6,9 +6,14 @@ import { AppState } from './app-state.js';
 import { applyStaticStrings } from './i18n.js';
 import { waitForDatabase } from './startup.js';
 
-// Register the service worker (PWA installability + asset caching)
+// Register the service worker (PWA installability + asset caching), except in development
+// where its cache would serve stale files: remove the one a previous run may have installed
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js'));
+  if (import.meta.env.PROD) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js'));
+  } else {
+    navigator.serviceWorker.getRegistrations().then(all => all.forEach(r => r.unregister()));
+  }
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
